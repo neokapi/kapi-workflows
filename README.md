@@ -1,8 +1,8 @@
 # kapi-workflows
 
-Reusable GitHub Actions workflows for [kapi](https://github.com/neokapi/neokapi) — the whole continuous-localization happy path as one `uses:` line each. They compose [`setup-kapi`](https://github.com/neokapi/setup-kapi) and [`kapi-action`](https://github.com/neokapi/kapi-action); use those directly when you need a custom job shape.
+Reusable GitHub Actions workflows for [kapi](https://github.com/neokapi/neokapi). Each workflow is one `uses:` line: `up.yml` runs the kapi loop and opens a pull request, and `gate.yml` fails a pull request when the project's checks fail. Both use [`setup-kapi`](https://github.com/neokapi/setup-kapi) and [`kapi-action`](https://github.com/neokapi/kapi-action). Use those two directly when you need a different job layout.
 
-## `up.yml` — catch up on a schedule, deliver a PR
+## `up.yml`: run the kapi loop and open a pull request
 
 ```yaml
 name: Translations
@@ -18,34 +18,33 @@ jobs:
       contents: write
       pull-requests: write
     secrets:
-      bowrain-auth-token: ${{ secrets.BOWRAIN_AUTH_TOKEN }}   # server-connected projects
-      # anthropic-api-key: ${{ secrets.ANTHROPIC_API_KEY }}   # or local-engine runs
+      bowrain-auth-token: ${{ secrets.BOWRAIN_AUTH_TOKEN }}   # projects connected to a Bowrain server
+      # anthropic-api-key: ${{ secrets.ANTHROPIC_API_KEY }}   # or runs on the runner itself
 ```
 
-Runs `kapi up` — the kapi loop — and opens a pull request with the produced translations and a kapi up report (outcome, passes, parked locales). A run that **parks** (work remains that needs a person) still delivers what it caught up; set `fail-on-parked: true` to block instead.
+The job runs `kapi up` and opens a pull request with the new translations and a run report: the outcome, the number of passes, and the languages waiting for review. A run that leaves work waiting for review still delivers what it finished. Set `fail-on-parked: true` to fail the job instead.
 
-Inputs: `project`, `args`, `create-pull-request` (default `true`), `fail-on-parked`, `plugins` (default `bowrain`), `kapi-version`, `server`, `runs-on`. Secrets: `bowrain-auth-token`, `anthropic-api-key`, `deliver-token` (a PAT or App token when CI/deploys should react to the delivered translations — the default `GITHUB_TOKEN` triggers no workflows). Outputs: `outcome`, `passes`, `parked-locales`, `has-changes`, `pull-request-url`.
+| | |
+|---|---|
+| Inputs | `project`, `args`, `create-pull-request` (default `true`), `fail-on-parked`, `plugins` (default `bowrain`), `kapi-version`, `server`, `runs-on` |
+| Secrets | `bowrain-auth-token`, `anthropic-api-key`, `deliver-token` |
+| Outputs | `outcome`, `passes`, `parked-locales`, `has-changes`, `pull-request-url` |
+
+A pull request opened with the default `GITHUB_TOKEN` starts no other workflow. Pass a personal access token or a GitHub App token as `deliver-token` if CI or a deploy should run on the delivered translations.
 
 ### What a run does
 
-Each pass, for every language behind its ship gate: **reuse** exact translation-memory matches first (free), **translate** what remains with the configured AI provider plus the project's terminology, then **check** what was produced — placeholder integrity, inline tags, do-not-translate terms. A unit with a failing finding counts as *drafted*, not translated, so bad output can never lift a language over its gate. Passes repeat until every gate clears or nothing progresses.
+Each pass handles every language that is below its ship gate, in three steps:
 
-```mermaid
-flowchart LR
-    S[source changes] --> U[kapi up]
-    subgraph PASS ["each pass, per language behind its gate"]
-        TM["1 · reuse<br/>TM exact matches"] --> AI["2 · translate<br/>AI + terminology"] --> CK["3 · check<br/>placeholders · terms · tags"]
-    end
-    U --> PASS
-    CK -->|every gate met| CV["up to date<br/>PR with translations"]
-    CK -->|needs a person| PK["parked<br/>the review queue"]
-    PK --> RV["review & approve<br/>committed under .kapi/state"]
-    RV -.->|next run sees it| U
-```
+1. **Reuse** exact matches from the content memory. This step needs no AI provider.
+2. **Translate** the rest with the configured AI provider and the project's terms.
+3. **Check** the output: placeholders, inline codes and terms that must stay untranslated.
 
-Parked work is the review queue, not an error: a person reviews and approves it, `kapi commit` records the decision under `.kapi/state/` (or the connected server records it), and the `reviewed` coverage the ship gate measures goes up. The next run and the next gate see it.
+A translation with a failing finding counts as a draft, so it does not raise the language's coverage. Passes repeat until every language meets its gate or a pass makes no progress.
 
-## `gate.yml` — fail PRs on unmet content quality gates
+Work left for review is the review queue. When a person approves it, the language's reviewed coverage goes up, and the next run and the next gate use the new count. See [Review and approve](https://neokapi.github.io/kapi/recipes/review-and-approve) and [The kapi loop in CI](https://neokapi.github.io/kapi/convergence-in-ci).
+
+## `gate.yml`: fail a pull request on failing checks
 
 ```yaml
 name: Ship gate
@@ -61,11 +60,14 @@ jobs:
       pull-requests: write
 ```
 
-Runs `kapi check --ship`: the project's bound gates (voice, terminology, rule-based checks) plus its ship and source coverage gates. An unmet gate exits `3`, fails the job with a distinct "gate unmet" annotation, and posts one sticky report comment on the PR. Ordinary builds never fail on target-language drift; the gate is the explicit, opt-in enforcement point.
+The job runs `kapi check --ship`. It applies the project's checks (voice, terms and rule-based checks) and its ship and source coverage gates. A failing gate exits with code `3`, fails the job with a "gate unmet" annotation, and posts one report comment on the pull request, which later runs update. Target-language coverage fails a build only through this gate, so add it where you want that check.
 
-Inputs: `project`, `args` (default `--ship`), `plugins`, `kapi-version`, `pr-comment` (default `true`), `fetch-depth` (default `1`), `server`, `runs-on`. Output: `gate` (`pass`/`fail`).
+| | |
+|---|---|
+| Inputs | `project`, `args` (default `--ship`), `plugins`, `kapi-version`, `pr-comment` (default `true`), `fetch-depth` (default `1`), `server`, `runs-on` |
+| Output | `gate` (`pass` or `fail`) |
 
-A diff-scoped check reads the commits it compares, so pass `fetch-depth: 0` with `--diff-range` or `--diff-against`:
+To check only the commits in a pull request, pass `--diff-range` or `--diff-against` with `fetch-depth: 0`, so the job has the commits to compare:
 
 ```yaml
 jobs:
@@ -78,8 +80,8 @@ jobs:
 
 ## Versions
 
-`@v1` is a floating major tag. The workflows install kapi 1.2.0 by default. Set `kapi-version` to another release to pin it, or to `latest` for the newest stable release.
+`@v1` is a floating major tag. The workflows install kapi 1.4.0 by default. Set `kapi-version` to pin another release, or to `latest` for the newest stable release.
 
 ## License
 
-Apache-2.0 — see [LICENSE](LICENSE).
+Apache-2.0. See [LICENSE](LICENSE).
