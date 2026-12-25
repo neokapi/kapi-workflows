@@ -17,7 +17,7 @@ on:
   workflow_call:
     inputs:
       project:
-        description: "Path to the kapi.yaml recipe (-p); empty = git-style upward discovery"
+        description: "Path to kapi.yaml (-p); empty = git-style upward discovery"
         type: string
         default: ""
       args:
@@ -89,7 +89,11 @@ jobs:
       has-changes: ${{ steps.kapi.outputs.has-changes }}
       pull-request-url: ${{ steps.deliver-pr.outputs.pull-request-url }}
     steps:
+      # kapi tells the server which commit the content is from and what came
+      # before it, so it needs the history.
       - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
 
       - uses: neokapi/setup-kapi@v1
         with:
