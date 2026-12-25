@@ -85,7 +85,7 @@ jobs:
 
 ## Versions
 
-`@v1` is a floating major tag. The workflows install kapi 1.4.0 by default. Set `kapi-version` to pin another release, or to `latest` for the newest stable release.
+`@v1` is a floating major tag. The workflows install kapi 1.5.0 by default. Set `kapi-version` to pin another release, or to `latest` for the newest stable release.
 
 ## License
 
