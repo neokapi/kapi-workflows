@@ -12,15 +12,18 @@ name: kapi ship gate
 #         pull-requests: write
 #
 # Ordinary builds never fail on target-language drift; the gate is the
-# explicit, opt-in enforcement point. A `reviewed` threshold reads the
-# decisions `kapi commit` writes under .kapi/state/, so commit them in the PR
-# or the runner sees no approvals.
+# explicit, opt-in enforcement point.
+#
+# A project connected to Bowrain keeps its terms, voice and decisions on the
+# server. Pass the token as bowrain-auth-token, and the gate reads them before
+# it checks. It shares nothing back. When it could not read them, the report
+# says so; require-rules fails the gate instead.
 
 on:
   workflow_call:
     inputs:
       project:
-        description: "Path to the kapi.yaml recipe (-p); empty = git-style upward discovery"
+        description: "Path to kapi.yaml (-p); empty = git-style upward discovery"
         type: string
         default: ""
       args:
@@ -43,8 +46,12 @@ on:
         description: "Commits to fetch, 0 for all. A diff-scoped check (--diff-range, --diff-against) reads the commits it compares, so set 0 for one"
         type: number
         default: 1
+      require-rules:
+        description: "Fail unless the project's rules were read from Bowrain. A project that names no server fails too"
+        type: boolean
+        default: false
       server:
-        description: "Bowrain server URL (exported as BOWRAIN_SERVER_URL)"
+        description: "Bowrain server URL (exported as KAPI_SERVER_URL)"
         type: string
         default: ""
       runs-on:
@@ -53,18 +60,22 @@ on:
         default: "ubuntu-latest"
     secrets:
       bowrain-auth-token:
-        description: "Bowrain server JWT (only needed if the gate pulls governed terminology first)"
+        description: "Bowrain server token, for a project that keeps its rules in Bowrain. A read-only token is enough"
         required: false
     outputs:
       gate:
         description: "pass or fail"
         value: ${{ jobs.gate.outputs.gate }}
+      rules-read:
+        description: "Whether the project's rules were read: true, false, or none for a project that keeps them nowhere else"
+        value: ${{ jobs.gate.outputs.rules-read }}
 
 jobs:
   gate:
     runs-on: ${{ inputs.runs-on }}
     outputs:
       gate: ${{ steps.kapi.outputs.gate }}
+      rules-read: ${{ steps.kapi.outputs.rules-read }}
     steps:
       - uses: actions/checkout@v6
         with:
@@ -84,3 +95,4 @@ jobs:
           args: ${{ inputs.args }}
           project: ${{ inputs.project }}
           pr-comment: ${{ inputs.pr-comment }}
+          require-rules: ${{ inputs.require-rules }}

@@ -58,14 +58,19 @@ jobs:
     permissions:
       contents: read
       pull-requests: write
+    secrets:
+      bowrain-auth-token: ${{ secrets.KAPI_SERVER_TOKEN }}   # projects connected to a Bowrain server
 ```
 
 The job runs `kapi check --ship`. It applies the project's checks (voice, terms and rule-based checks) and its ship and source coverage gates. A failing gate exits with code `3`, fails the job with a "gate unmet" annotation, and posts one report comment on the pull request, which later runs update. Target-language coverage fails a build only through this gate, so add it where you want that check.
 
 | | |
 |---|---|
-| Inputs | `project`, `args` (default `--ship`), `plugins`, `kapi-version`, `pr-comment` (default `true`), `fetch-depth` (default `1`), `server`, `runs-on` |
-| Output | `gate` (`pass` or `fail`) |
+| Inputs | `project`, `args` (default `--ship`), `plugins`, `kapi-version`, `pr-comment` (default `true`), `require-rules` (default `false`), `fetch-depth` (default `1`), `server`, `runs-on` |
+| Secret | `bowrain-auth-token` |
+| Outputs | `gate` (`pass` or `fail`), `rules-read` (`true`, `false` or `none`) |
+
+A project connected to Bowrain keeps its terms, voice and decisions on the server. The job reads them before it checks, with kapi 1.5.0 or later, and shares nothing back. When it could not read them, for example in a pull request from a fork, the report says "pass, without the rules your team keeps in Bowrain". Set `require-rules: true` to fail instead.
 
 To check only the commits in a pull request, pass `--diff-range` or `--diff-against` with `fetch-depth: 0`, so the job has the commits to compare:
 
