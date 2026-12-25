@@ -18,7 +18,7 @@ jobs:
       contents: write
       pull-requests: write
     secrets:
-      bowrain-auth-token: ${{ secrets.BOWRAIN_AUTH_TOKEN }}   # projects connected to a Bowrain server
+      bowrain-auth-token: ${{ secrets.KAPI_SERVER_TOKEN }}   # projects connected to a Bowrain server
       # anthropic-api-key: ${{ secrets.ANTHROPIC_API_KEY }}   # or runs on the runner itself
 ```
 

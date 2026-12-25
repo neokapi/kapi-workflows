@@ -41,7 +41,7 @@ on:
         type: string
         default: "1.5.0"
       server:
-        description: "Bowrain server URL (exported as BOWRAIN_SERVER_URL)"
+        description: "Bowrain server URL (exported as KAPI_SERVER_URL)"
         type: string
         default: ""
       runs-on:
