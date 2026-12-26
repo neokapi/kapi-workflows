@@ -18,7 +18,7 @@ jobs:
       contents: write
       pull-requests: write
     secrets:
-      bowrain-auth-token: ${{ secrets.BOWRAIN_AUTH_TOKEN }}   # projects connected to a Bowrain server
+      bowrain-auth-token: ${{ secrets.KAPI_SERVER_TOKEN }}   # projects connected to a Bowrain server
       # anthropic-api-key: ${{ secrets.ANTHROPIC_API_KEY }}   # or runs on the runner itself
 ```
 
@@ -85,7 +85,7 @@ jobs:
 
 ## Versions
 
-`@v1` is a floating major tag. The workflows install kapi 1.4.0 by default. Set `kapi-version` to pin another release, or to `latest` for the newest stable release.
+`@v1` is a floating major tag. The workflows install kapi 1.5.0 by default. Set `kapi-version` to pin another release, or to `latest` for the newest stable release.
 
 ## License
 
